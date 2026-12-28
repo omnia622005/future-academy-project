@@ -1,5 +1,6 @@
-import '../../../constant/endpoints.dart';
-import '../../../core/network/dio/handle_dio.dart';
+
+import '../../../../constant/endpoints.dart';
+import '../../../../core/network/dio/handle_dio.dart';
 import '../models/registration_model.dart';
 import '../models/registration_request.dart';
 

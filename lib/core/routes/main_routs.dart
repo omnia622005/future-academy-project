@@ -5,9 +5,13 @@ import 'package:second_project/core/routes/routs.dart';
 import 'package:second_project/home/domain/entities/item_entity.dart';
 import 'package:second_project/home/presentation/screen/main_home_view.dart';
 import 'package:second_project/notifications/presentation/notivication_view.dart';
-import 'package:second_project/login/presentation/login_screen.dart';
 import 'package:second_project/branches/presentation/screen/branches_view.dart';
 import 'package:second_project/branches/presentation/cubit/branches_cubit.dart';
+import '../../auth/login/presentation/cubit/login_cubit.dart';
+import '../../auth/login/presentation/login_screen.dart';
+import '../../auth/login/presentation/screens/forget_password_screen.dart';
+import '../../auth/registration/presentation/cubit/registration_cubit.dart';
+import '../../auth/registration/presentation/screen/register_screen.dart';
 import '../../home/domain/use_case/category_use_case.dart';
 import '../../home/domain/use_case/company_id.dart';
 import '../../home/domain/use_case/get_item_details_use_case.dart';
@@ -18,8 +22,10 @@ import '../../home/presentation/cubit/home_cubit.dart';
 import '../../home/presentation/cubit/item_cubit.dart';
 import '../../home/presentation/screen/book_screen.dart';
 import '../../home/presentation/screen/item_details.dart';
-import '../../registration/presentation/cubit/registration_cubit.dart';
-import '../../registration/presentation/screen/register_screen.dart';
+import '../../menu/presentation/cubit/menu_cubit.dart';
+import '../../favorites/presentation/cubit/favorite_cubit.dart';
+import '../../favorites/presentation/screen/favorites_screen.dart';
+
 import '../../sections/presentation/cubit/sections_cubit.dart';
 import '../di/service_locator.dart';
 
@@ -45,6 +51,15 @@ class RouteGenerator {
                 create: (context) => CategoryCubit(
                   categoryUseCase: getIt<CategoryUseCase>(),
                 ),
+              ),
+              BlocProvider(
+                create: (context) => getIt<LoginCubit>(),
+              ),
+              BlocProvider(
+                create: (context) => getIt<MenuCubit>()..getMenuData(),
+              ),
+              BlocProvider(
+                create: (context) => getIt<FavoriteCubit>()..getFavorites(),
               ),
             ],
             child: const MainHomeView(), 
@@ -86,7 +101,10 @@ class RouteGenerator {
       case Routes.login:
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => const LoginScreen(),
+          builder: (_) => BlocProvider(
+            create: (context) => getIt<LoginCubit>(),
+            child: const LoginScreen(),
+          ),
         );
 
       case Routes.branches:
@@ -97,12 +115,30 @@ class RouteGenerator {
             child: const BranchesView(),
           ),
         );
-        case Routes.register:
+
+      case Routes.register:
         return MaterialPageRoute(
           settings: settings,
-          builder: (_) => BlocProvider(create: (context) => getIt<RegistrationCubit>(),
-          child: const RegisterScreen(),
-        ));
+          builder: (_) => BlocProvider(
+            create: (context) => getIt<RegistrationCubit>(),
+            child: const RegisterScreen(),
+          ),
+        );
+
+      case Routes.favorites:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const FavoritesScreen(),
+        );
+
+      case Routes.forgetPassword:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => BlocProvider(
+            create: (context) => getIt<LoginCubit>(),
+            child: const ForgetPasswordScreen(),
+          ),
+        );
 
       default:
         return _errorRoute();

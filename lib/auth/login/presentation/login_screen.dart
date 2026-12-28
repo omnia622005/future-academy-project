@@ -4,52 +4,30 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../core/navigation_cubit.dart';
-import '../../data/models/registration_request.dart';
-import '../../domain/use_case/register_use_case.dart';
-import '../cubit/registration_cubit.dart';
-import '../cubit/registration_state.dart';
+import '../../../core/network/local/cache_helper.dart';
+import '../../../core/routes/routs.dart';
 
-class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+import '../data/models/request/login_request.dart';
+import 'cubit/login_cubit.dart';
+import 'cubit/login_state.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
 
   @override
-  State<RegisterScreen> createState() => _RegisterScreenState();
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen> {
+class _LoginScreenState extends State<LoginScreen> {
   bool _isPasswordVisible = false;
-  bool _isConfirmVisible = false;
-
-  final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _confirmController = TextEditingController();
 
   @override
   void dispose() {
-    _nameController.dispose();
     _phoneController.dispose();
-    _emailController.dispose();
     _passwordController.dispose();
-    _confirmController.dispose();
     super.dispose();
-  }
-
-  String? _validateEmail(String? value) {
-    if (value == null || value.isEmpty) {
-      return "email_required".tr();
-    }
-    if (!value.endsWith("@gmail.com")) {
-      return "email must be @gmail.com".tr();
-    }
-    final emailRegex = RegExp(r'^[\w-]+(\.[\w-]+)*@gmail\.com$');
-    if (!emailRegex.hasMatch(value)) {
-      return "email_invalid_format".tr();
-    }
-
-    return null;
   }
 
   String? _validatePhone(String? value) {
@@ -64,17 +42,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return null;
   }
 
-  Future<void> _onRegisterPressed() async {
-    final name = _nameController.text.trim();
+  Future<void> _onLoginPressed() async {
     final phone = _phoneController.text.trim();
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-    final confirm = _confirmController.text;
-    if (name.isEmpty) {
-      _showError("name_required".tr());
-      return;
-    }
-
+    final password = _passwordController.text.trim();
     if (phone.isEmpty) {
       _showError("phone_required".tr());
       return;
@@ -85,58 +55,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _showError(phoneError);
       return;
     }
-
-    if (email.isEmpty) {
-      _showError("email_required".tr());
-      return;
-    }
-
-    final emailError = _validateEmail(email);
-    if (emailError != null) {
-      _showError(emailError);
-      return;
-    }
-
     if (password.isEmpty) {
       _showError("password_required".tr());
       return;
     }
 
-    if (confirm.isEmpty) {
-      _showError("confirm_password_required".tr());
-      return;
-    }
-
-    if (password != confirm) {
-      _showError("password_mismatch".tr());
-      return;
-    }
-    final companyData= context.read<NavigationCubit>().companyModel;
-    final DeviceInfoPlugin deviceInfoPlugin =
-    DeviceInfoPlugin();
-    var identifier='';
+    final DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
+    var identifier = '';
     if (Platform.isAndroid) {
-      var build =
-          await deviceInfoPlugin.androidInfo;
-
-       identifier = build.id; //UUID for Android
+      var build = await deviceInfoPlugin.androidInfo;
+      identifier = build.id;
     } else if (Platform.isIOS) {
       var data = await deviceInfoPlugin.iosInfo;
-
-      identifier = data.identifierForVendor??'';
+      identifier = data.identifierForVendor ?? '';
     }
-    context.read<RegistrationCubit>().register(
-      RegistrationParams(
-        name: name,
-        mobile: phone,
-        email: email,
-        password: password,
-        deviceId: "123456789",
-        deviceIdentityfie: identifier,
-        companyID: companyData!.companyId??0,
-        branchID: companyData.onlinBranchId.toString()??"0"
-      ),
-    );
+    
+    context.read<LoginCubit>().login(
+          LoginParameters(
+            userName: phone,
+            password: password,
+            deviceId: "123456789",
+            deviceIdentityfie: identifier,
+          ),
+        );
   }
 
   void _showError(String message) {
@@ -154,18 +95,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFF1E272E),
-      body: BlocListener<RegistrationCubit, RegistrationState>(
+      body: BlocListener<LoginCubit, LoginState>(
         listener: (context, state) {
-          if (state is RegistrationSuccess) {
+          if (state is LoginSuccess) {
+            // حفظ التوكن عند النجاح لضمان الدخول التلقائي المرة القادمة
+            CacheHelper.saveData(key: 'token', value: "is_logged_in");
+            
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text("registration_success".tr()),
+                content: Text("login_success".tr()),
                 backgroundColor: Colors.green,
               ),
             );
-            // Navigate back to Login and it will clear data automatically because this screen is popped
-            Navigator.pop(context);
-          } else if (state is RegistrationError) {
+            Navigator.pushReplacementNamed(context, Routes.mainHome,arguments: []);
+          } else if (state is LoginError) {
             _showError(state.message);
           }
         },
@@ -176,10 +119,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               left: 0,
               right: 0,
               child: Opacity(
-                opacity: 0.2,
+                opacity: 0.3,
                 child: Image.network(
                   "https://cdn-icons-png.flaticon.com/512/3389/3389081.png",
                   height: 200,
+                  fit: BoxFit.contain,
                 ),
               ),
             ),
@@ -189,7 +133,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 children: [
                   const SizedBox(height: 80),
                   Text(
-                    "register".tr(),
+                    "login".tr(),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 28,
@@ -197,50 +141,63 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                   const SizedBox(height: 40),
-                  _buildTextField(hint: "name".tr(), controller: _nameController, isAr: isAr),
-                  const SizedBox(height: 20),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.grey, width: 4),
+                    ),
+                    child: const Icon(
+                      Icons.person_outline,
+                      size: 100,
+                      color: Colors.grey,
+                    ),
+                  ),
+                  const SizedBox(height: 50),
                   _buildTextField(
-                    hint: "mobile_number".tr(),
+                    hint: "phone".tr(),
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
                     isAr: isAr,
                   ),
                   const SizedBox(height: 20),
                   _buildTextField(
-                    hint: "email".tr(),
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    isAr: isAr,
-                  ),
-                  const SizedBox(height: 20),
-                  _buildTextField(
-                    hint: "password".tr(),
                     controller: _passwordController,
+                    keyboardType: TextInputType.visiblePassword,
+                    hint: "password".tr(),
                     isPassword: true,
                     isPasswordVisible: _isPasswordVisible,
                     isAr: isAr,
-                    onToggle: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
+                    onToggleVisibility: () {
+                      setState(() {
+                        _isPasswordVisible = !_isPasswordVisible;
+                      });
+                    },
                   ),
-                  const SizedBox(height: 20),
-                  _buildTextField(
-                    hint: "confirm_password".tr(),
-                    controller: _confirmController,
-                    isPassword: true,
-                    isPasswordVisible: _isConfirmVisible,
-                    isAr: isAr,
-                    onToggle: () => setState(() => _isConfirmVisible = !_isConfirmVisible),
+                  const SizedBox(height: 15),
+                  Align(
+                    alignment: isAr ? Alignment.centerRight : Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () {
+                        Navigator.pushNamed(context, Routes.forgetPassword);
+                      },
+                      child: Text(
+                        "forget_password".tr(),
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 40),
-                  BlocBuilder<RegistrationCubit, RegistrationState>(
+                  const SizedBox(height: 30),
+                  BlocBuilder<LoginCubit, LoginState>(
                     builder: (context, state) {
-                      if (state is RegistrationLoading) {
+                      if (state is LoginLoading) {
                         return const Center(child: CircularProgressIndicator());
                       }
                       return SizedBox(
                         width: double.infinity,
                         height: 55,
                         child: ElevatedButton(
-                          onPressed: _onRegisterPressed,
+                          onPressed: _onLoginPressed,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF1E88E5),
                             shape: RoundedRectangleBorder(
@@ -248,7 +205,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                           child: Text(
-                            "register".tr(),
+                            "login".tr(),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 20,
@@ -259,7 +216,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pushNamed(context, Routes.register);
+                        },
+                        child: Text(
+                          "register".tr(),
+                          style: const TextStyle(
+                            color: Colors.blue,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        "have_account".tr(),
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -283,12 +261,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Widget _buildTextField({
     required String hint,
-    required TextEditingController controller,
-    bool isPassword = false,
-    bool isPasswordVisible = false,
-    VoidCallback? onToggle,
-    TextInputType keyboardType = TextInputType.text,
     required bool isAr,
+    bool isPassword = false,
+    bool? isPasswordVisible,
+    VoidCallback? onToggleVisibility,
+    required TextEditingController controller,
+    required TextInputType keyboardType,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -297,20 +275,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       child: TextField(
         controller: controller,
-        obscureText: isPassword && !isPasswordVisible,
+        obscureText: isPassword && !(isPasswordVisible ?? false),
         textAlign: isAr ? TextAlign.right : TextAlign.left,
         keyboardType: keyboardType,
-        style: const TextStyle(color: Colors.black),
+        style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: const TextStyle(color: Colors.blueGrey),
           suffixIcon: isPassword
               ? IconButton(
                   icon: Icon(
-                    isPasswordVisible ? Icons.visibility : Icons.visibility_off,
-                    color: Colors.black,
+                    isPasswordVisible! ? Icons.visibility : Icons.visibility_off,
+                    color: Colors.white,
                   ),
-                  onPressed: onToggle,
+                  onPressed: onToggleVisibility,
                 )
               : null,
           border: InputBorder.none,

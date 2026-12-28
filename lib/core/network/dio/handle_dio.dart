@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
+import '../../network/local/cache_helper.dart';
 import '../../constant/endpoints.dart';
 
 class DioClient {
@@ -10,6 +11,16 @@ class DioClient {
       ..options.connectTimeout = const Duration(minutes: 3)
       ..options.receiveTimeout = const Duration(minutes: 3)
       ..options.responseType = ResponseType.json
+      ..interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          // سحب التوكن من الـ Cache وإضافته للـ Headers تلقائياً
+          String? token = CacheHelper.getData(key: 'token');
+          if (token != null && token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          return handler.next(options);
+        },
+      ))
       ..interceptors.add(PrettyDioLogger(
           requestHeader: true,
           requestBody: true,

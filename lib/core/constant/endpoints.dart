@@ -10,5 +10,9 @@ class Endpoint {
   static const String company = "/Company/GetCompany";
   static const String branches = "/Company/GetBranches";
   static const String notification = "/notifications";
-
+  static const String otp = "/Account/LoginByOtp";
+  static const String forgetPassword = "/Account/ForgetPassword";
+  static const String removeAccount = "/Account/RemoveAccount";
+  static const String resetPassword = "/Account/ResetPassword";
+  static const String sendForgetPasswordOtp = "/Account/SendOTP";
 }

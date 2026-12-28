@@ -9,5 +9,6 @@ class Routes {
   static const String login = "/login";
   static const String branches = "/branches";
   static const String register = "/register";
-
+  static const String favorites = "/favorites";
+  static const String forgetPassword = "/forget-password";
 }
